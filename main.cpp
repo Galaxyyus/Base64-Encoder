@@ -87,8 +87,6 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 		// If the end of buffer is reached without 3 whole bytes to process then add those bytes to the
 		// leftover buffer to be processed in the next iteration or at the end
 		std::size_t i = 0;
-		std::vector<char> out_buffer;
-		out_buffer.reserve(CHUNK_SIZE * 4 / 3 + 8);
 		while (i + 2 < total_bytes) {
 			std::uint8_t a, b, c;
 			a = buffer[i++];
@@ -109,7 +107,7 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 		}
 
 		out.write(out_buffer.data(), out_buffer.size());
-		out.clear();
+		out_buffer.clear();
 	}
 
 	// If some bytes were not process at the end of the encoding
@@ -119,7 +117,8 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 		if (leftover_count == 1) {
 			out.put(BASE64_ENCODE[(bytes >> (18)) & 0b00111111]);
 			out.put(BASE64_ENCODE[(bytes >> (12)) & 0b00111111]);
-		} else if (leftover_count == 2) {
+		}
+		else if (leftover_count == 2) {
 			out.put(BASE64_ENCODE[(bytes >> 18) & 0b00111111]);
 			out.put(BASE64_ENCODE[(bytes >> 12) & 0b00111111]);
 			out.put(BASE64_ENCODE[(bytes >> 6) & 0b00111111]);
@@ -189,8 +188,6 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 		// If the end of buffer is reached without 4 whole chars to process then add those chars to the
 		// leftover buffer to be processed in the next iteration or at the end
 		std::size_t i = 0;
-		std::vector<char> out_buffer;
-		out_buffer.reserve(CHUNK_SIZE * 3 / 4 + 8);
 		while (i + 4 <= total_bytes) {
 			char a = buffer[i++];
 			char b = buffer[i++];
@@ -321,19 +318,22 @@ int main(int argc, char* argv[]) {
 				return 1;
 			}
 			input_file = argv[++i];
-		} else if (arg == "-o" || arg == "--output") {
+		}
+		else if (arg == "-o" || arg == "--output") {
 			if (i + 1 >= argc) {
 				std::cout << "Error: -o requires a file path argument\n";
 				return 1;
 			}
 			output_file = argv[++i];
-		} else if (arg[0] != '-') {
+		}
+		else if (arg[0] != '-') {
 			if (!inline_input.empty()) {
 				std::cout << "Error: multiple inline inputs provided\n";
 				return 1;
 			}
 			inline_input = arg;
-		} else {
+		}
+		else {
 			std::cout << "Unknown flag: " << arg << '\n';
 			return 1;
 		}
@@ -371,7 +371,8 @@ int main(int argc, char* argv[]) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
 				}
-			} else {
+			}
+			else {
 				if (!base64_encode(input, std::cout)) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
@@ -396,7 +397,8 @@ int main(int argc, char* argv[]) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
 				}
-			} else {
+			}
+			else {
 				if (!base64_encode(input, std::cout)) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
@@ -429,7 +431,8 @@ int main(int argc, char* argv[]) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
 				}
-			} else {
+			}
+			else {
 				if (!base64_decode(input, std::cout)) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
@@ -453,7 +456,8 @@ int main(int argc, char* argv[]) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
 				}
-			} else {
+			}
+			else {
 				if (!base64_decode(input, std::cout)) {
 					std::cout << "Aborting, operation failed!!!\n";
 					return 1;
