@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <optional>
 
+constexpr std::size_t FILE_BUFFER_SIZE = 4 * 1024 * 1024; // 4MB buffer size for file operations
+
 const char BASE64_ENCODE[] = {
 	'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
 	'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P',
@@ -354,14 +356,20 @@ int main(int argc, char* argv[]) {
 
 		// File input -> stream encoder
 		if (!input_file.empty()) {
-			std::ifstream input(input_file, std::ios::binary);
+			char* in_buffer = new char[FILE_BUFFER_SIZE];
+			std::ifstream input;
+			input.rdbuf()->pubsetbuf(in_buffer, FILE_BUFFER_SIZE);
+			input.open(input_file, std::ios::binary);
 			if (!input) {
 				std::cerr << "Error: could not open file: " << input_file << '\n';
 				return 1;
 			}
 
 			if (!output_file.empty()) {
-				std::ofstream output(output_file, std::ios::trunc);
+				char* out_buffer = new char[FILE_BUFFER_SIZE];
+				std::ofstream output;
+				output.rdbuf()->pubsetbuf(out_buffer, FILE_BUFFER_SIZE);
+				output.open(output_file, std::ios::trunc);
 				if (!output) {
 					std::cerr << "Error: could not open output file: " << output_file << '\n';
 					return 1;
@@ -413,7 +421,10 @@ int main(int argc, char* argv[]) {
 
 		// File input -> stream decoder
 		if (!input_file.empty()) {
-			std::ifstream input(input_file);
+			char* in_buffer = new char[FILE_BUFFER_SIZE];
+			std::ifstream input;
+			input.rdbuf()->pubsetbuf(in_buffer, FILE_BUFFER_SIZE);
+			input.open(input_file);
 			if (!input) {
 				std::cerr << "Error: could not open file: "
 					<< input_file << '\n';
@@ -421,7 +432,10 @@ int main(int argc, char* argv[]) {
 			}
 
 			if (!output_file.empty()) {
-				std::ofstream output(output_file, std::ios::binary);
+				char* out_buffer = new char[FILE_BUFFER_SIZE];
+				std::ofstream output;
+				output.rdbuf()->pubsetbuf(out_buffer, FILE_BUFFER_SIZE);
+				output.open(output_file, std::ios::binary);
 				if (!output) {
 					std::cout << "Error: could not open output file: " << output_file << '\n';
 					return 1;
