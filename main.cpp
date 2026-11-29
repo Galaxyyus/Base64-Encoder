@@ -57,7 +57,7 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 	const std::size_t CHUNK_SIZE = 3 * 1024; // Choosing 3kb to keep it a multiple of 3
 	std::vector<std::uint8_t> buffer(CHUNK_SIZE);
 	// Extra array to carry the leftover bits in case of incomplete reads
-	std::uint8_t leftover[2];
+	std::uint8_t leftover[2]{0, 0};
 	std::size_t leftover_count = 0;
 
 	std::vector<char> out_buffer;
@@ -65,7 +65,10 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 
 	while (true) {
 		// Copy the leftover bytes from last operation into the buffer first
-		for (int i = 0; i < leftover_count; i++) buffer[i] = leftover[i];
+		for (int i = 0; i < leftover_count; i++) {
+			buffer[i] = leftover[i];
+			leftover[i] = 0;
+		}
 
 		// Read the next chunk of bytes
 		in.read(reinterpret_cast<char*>(buffer.data() + leftover_count), CHUNK_SIZE - leftover_count);
@@ -154,7 +157,7 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 	const std::size_t CHUNK_SIZE = 4 * 1024;
 	std::vector<char> buffer(CHUNK_SIZE);
 	// Extra array to carry the leftover bits in case of incomplete reads
-	char leftover[3];
+	char leftover[3]{0, 0, 0};
 	std::size_t leftover_count = 0;
 
 	bool padding_seen = false;
@@ -164,7 +167,10 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 
 	while (true) {
 		// Copy the leftover bytes from last operation into the buffer first
-		for (std::size_t i = 0; i < leftover_count; i++) buffer[i] = leftover[i];
+		for (std::size_t i = 0; i < leftover_count; i++) {
+			buffer[i] = leftover[i];
+			leftover[i] = 0;
+		}
 
 		// Read the next chunk of bytes
 		in.read(buffer.data() + leftover_count, CHUNK_SIZE - leftover_count);
