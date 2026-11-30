@@ -11,6 +11,8 @@
 #include <optional>
 
 constexpr std::size_t FILE_BUFFER_SIZE = 4 * 1024 * 1024; // 4MB buffer size for file operations
+constexpr std::size_t BINARY_BUFFER_SIZE = 3 * 1024 * 1024; // 4KB buffer size for binary operations
+constexpr std::size_t BASE64_BUFFER_SIZE = 4 * 1024 * 1024;
 
 const char BASE64_ENCODE[] = {
 	'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
@@ -51,18 +53,17 @@ constexpr std::array<int8_t, 256> BASE64_DECODE = make_base64_decode();
 
 // This follows the modern RFC 4648 format which does not include line breaks in the output
 bool base64_encode(std::istream& in, std::ostream& out) {
-	const std::size_t CHUNK_SIZE = 3 * 1024; // Choosing 3kb to keep it a multiple of 3
-	std::vector<std::uint8_t> buffer(CHUNK_SIZE);
+	std::vector<std::uint8_t> buffer(BINARY_BUFFER_SIZE);
 	// Extra array to carry the leftover bits in case of incomplete reads
 	std::uint8_t leftover[2]{ 0, 0 };
 	std::size_t leftover_count = 0;
 
 	std::vector<char> out_buffer;
-	out_buffer.reserve(CHUNK_SIZE * 4 / 3);
+	out_buffer.reserve(BASE64_BUFFER_SIZE);
 
 	while (in.good()) {
 		// Read the next chunk of bytes
-		in.read(reinterpret_cast<char*>(buffer.data()), CHUNK_SIZE);
+		in.read(reinterpret_cast<char*>(buffer.data()), BINARY_BUFFER_SIZE);
 
 		// Error checks
 		if (!in.good() && !in.eof()) {
@@ -72,7 +73,7 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 
 		std::size_t bytes_read;
 		if (in.eof()) bytes_read = in.gcount();
-		else bytes_read = CHUNK_SIZE;
+		else bytes_read = BINARY_BUFFER_SIZE;
 
 		// Process the current buffer
 		// If the end of buffer is reached without 3 whole bytes to process then add those bytes to the
@@ -139,17 +140,16 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 	in.seekg(0);
 
 	// Choosing 4kb as it is divisble by 4 and nice
-	const std::size_t CHUNK_SIZE = 4 * 1024;
-	std::vector<unsigned char> buffer(CHUNK_SIZE);
+	std::vector<unsigned char> buffer(BASE64_BUFFER_SIZE);
 
 	bool padding_seen = false;
 
 	std::vector<unsigned char> out_buffer;
-	out_buffer.reserve(CHUNK_SIZE * 3 / 4);
+	out_buffer.reserve(BINARY_BUFFER_SIZE);
 
 	while (in.good()) {
 		// Read the next chunk of bytes
-		in.read(reinterpret_cast<char*>(buffer.data()), CHUNK_SIZE);
+		in.read(reinterpret_cast<char*>(buffer.data()), BASE64_BUFFER_SIZE);
 
 		// Error checks
 		if (!in.good() && !in.eof()) {
@@ -159,7 +159,7 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 
 		std::size_t bytes_read;
 		if (in.eof()) bytes_read = in.gcount();
-		else bytes_read = CHUNK_SIZE;
+		else bytes_read = BASE64_BUFFER_SIZE;
 
 		// Process the current buffer
 		std::size_t i = 0;
@@ -354,9 +354,8 @@ int main(int argc, char* argv[]) {
 
 		// File input -> stream encoder
 		if (!input_file.empty()) {
-			char* in_buffer = new char[FILE_BUFFER_SIZE];
 			std::ifstream input;
-			input.rdbuf()->pubsetbuf(in_buffer, FILE_BUFFER_SIZE);
+			input.rdbuf()->pubsetbuf(nullptr, 0);
 			input.open(input_file, std::ios::binary);
 			if (!input) {
 				std::cerr << "Error: could not open file: " << input_file << '\n';
@@ -364,9 +363,8 @@ int main(int argc, char* argv[]) {
 			}
 
 			if (!output_file.empty()) {
-				char* out_buffer = new char[FILE_BUFFER_SIZE];
 				std::ofstream output;
-				output.rdbuf()->pubsetbuf(out_buffer, FILE_BUFFER_SIZE);
+				output.rdbuf()->pubsetbuf(nullptr, 0);
 				output.open(output_file, std::ios::trunc);
 				if (!output) {
 					std::cerr << "Error: could not open output file: " << output_file << '\n';
@@ -419,9 +417,8 @@ int main(int argc, char* argv[]) {
 
 		// File input -> stream decoder
 		if (!input_file.empty()) {
-			char* in_buffer = new char[FILE_BUFFER_SIZE];
 			std::ifstream input;
-			input.rdbuf()->pubsetbuf(in_buffer, FILE_BUFFER_SIZE);
+			input.rdbuf()->pubsetbuf(nullptr, 0);
 			input.open(input_file);
 			if (!input) {
 				std::cerr << "Error: could not open file: "
@@ -430,9 +427,8 @@ int main(int argc, char* argv[]) {
 			}
 
 			if (!output_file.empty()) {
-				char* out_buffer = new char[FILE_BUFFER_SIZE];
 				std::ofstream output;
-				output.rdbuf()->pubsetbuf(out_buffer, FILE_BUFFER_SIZE);
+				output.rdbuf()->pubsetbuf(nullptr, 0);
 				output.open(output_file, std::ios::binary);
 				if (!output) {
 					std::cout << "Error: could not open output file: " << output_file << '\n';
