@@ -10,10 +10,8 @@
 #include <unordered_map>
 #include <optional>
 
-constexpr std::size_t FILE_BUFFER_SIZE = 4 * 1024 * 1024; // 4MB buffer size for file operations
-constexpr std::size_t BINARY_BUFFER_SIZE = 3 * 1024 * 1024; // 4KB buffer size for binary operations
-constexpr std::size_t BASE64_BUFFER_SIZE = 4 * 1024 * 1024;
-
+constexpr std::size_t BINARY_BUFFER_SIZE = 3 * 1024 * 1024; // 3MB buffer size for original binary data
+constexpr std::size_t BASE64_BUFFER_SIZE = 4 * 1024 * 1024; // 4MB buffer size for base64 data
 const char BASE64_ENCODE[] = {
 	'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
 	'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P',
@@ -53,17 +51,16 @@ constexpr std::array<int8_t, 256> BASE64_DECODE = make_base64_decode();
 
 // This follows the modern RFC 4648 format which does not include line breaks in the output
 bool base64_encode(std::istream& in, std::ostream& out) {
-	std::vector<std::uint8_t> buffer(BINARY_BUFFER_SIZE);
+	std::uint8_t* in_buffer = new std::uint8_t[BINARY_BUFFER_SIZE];
+	char* out_buffer = new char[BASE64_BUFFER_SIZE];
+
 	// Extra array to carry the leftover bits in case of incomplete reads
 	std::uint8_t leftover[2]{ 0, 0 };
 	std::size_t leftover_count = 0;
 
-	std::vector<char> out_buffer;
-	out_buffer.reserve(BASE64_BUFFER_SIZE);
-
 	while (in.good()) {
 		// Read the next chunk of bytes
-		in.read(reinterpret_cast<char*>(buffer.data()), BINARY_BUFFER_SIZE);
+		in.read(reinterpret_cast<char*>(in_buffer), BINARY_BUFFER_SIZE);
 
 		// Error checks
 		if (!in.good() && !in.eof()) {
@@ -78,26 +75,23 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 		// Process the current buffer
 		// If the end of buffer is reached without 3 whole bytes to process then add those bytes to the
 		// leftover buffer to be processed in the next iteration or at the end
-		std::size_t i = 0;
-		while (i + 3 <= bytes_read) {
-			std::uint8_t a = buffer[i++];
-			std::uint8_t b = buffer[i++];
-			std::uint8_t c = buffer[i++];
-			std::uint32_t bytes = (a << 16) | (b << 8) | c;
+		std::size_t in_index = 0;
+		std::size_t out_index = 0;
+		while (in_index + 3 <= bytes_read) {
+			std::uint32_t bytes = (in_buffer[in_index] << 16) | (in_buffer[in_index + 1] << 8) | (in_buffer[in_index + 2]);
+			in_index += 3;
 
-			for (int j = 3; j >= 0; j--) {
-				// Only take the least significant 6 bits out of the 8 bits for encoding
-				std::uint8_t bitset = (bytes >> (6 * j)) & 0b00111111;
-				out_buffer.push_back(BASE64_ENCODE[bitset]);
-			}
+			out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 18) & 0b00111111];
+			out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 12) & 0b00111111];
+			out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 6) & 0b00111111];
+			out_buffer[out_index++] = BASE64_ENCODE[bytes & 0b00111111];
 		}
 
-		while (i < bytes_read) {
-			leftover[leftover_count++] = buffer[i++];
+		while (in_index < bytes_read) {
+			leftover[leftover_count++] = in_buffer[in_index++];
 		}
 
-		out.write(out_buffer.data(), out_buffer.size());
-		out_buffer.clear();
+		out.write(out_buffer, out_index);
 	}
 
 	// If some bytes were not process at the end of the encoding
@@ -119,7 +113,6 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 		}
 	}
 
-	out.flush();
 	if (out.bad()) {
 		std::cerr << "Error: Failed to write output!\n";
 		return false;
