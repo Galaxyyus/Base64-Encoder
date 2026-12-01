@@ -58,19 +58,17 @@ std::size_t binary_length(std::size_t length) {
 // Does not perform any safety checks and assumes that the buffers are perfectly sized for the operation
 // in_buffer must hold a multiple of 3 bytes + 1 for correct operation
 // 1 extra byte is required to avoid reading out of bounds with memcpy when reading the last 3 bytes
-inline std::size_t base64_encode_fast(std::uint8_t* in_buffer, std::size_t in_buffer_size, char* out_buffer) {
+std::size_t base64_encode_fast(std::uint8_t* in_buffer, std::size_t in_buffer_size, char* out_buffer) {
 	std::size_t in_index = 0;
 	std::size_t out_index = 0;
 	while (in_index < in_buffer_size) {
-		std::uint32_t bytes;
-		std::memcpy(&bytes, in_buffer + in_index, sizeof(std::uint32_t));
-		bytes = __builtin_bswap32(bytes);
+		std::uint32_t bytes = (in_buffer[in_index] << 16) | (in_buffer[in_index + 1] << 8) | in_buffer[in_index + 2];
 		in_index += 3;
 
 		out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 18) & 0b00111111];
 		out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 12) & 0b00111111];
 		out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 6) & 0b00111111];
-		out_buffer[out_index++] = BASE64_ENCODE[bytes & 0b00111111];
+		out_buffer[out_index++] = BASE64_ENCODE[bytes  & 0b00111111];
 	}
 
 	return out_index;
@@ -153,6 +151,8 @@ bool base64_encode(FILE* in, FILE* out, std::size_t in_buffer_size, std::size_t 
 			std::fputc('=', out);
 		}
 	}
+
+	std::fputc('\n', out); // Add a newline at the end of the output
 
 	// Releasing the buffers
 	delete[] in_buffer;
