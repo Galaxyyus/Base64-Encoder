@@ -1,6 +1,6 @@
 # b64 — Base64 Encoder/Decoder
 
-A lightweight command-line tool for encoding and decoding Base64, written in C++. Supports both inline strings and binary files, with optional file output.
+A high performance and lightweight command-line tool for encoding and decoding Base64, written in C++. Supports both inline strings, binary and character files, with optional file output.
 
 ---
 
@@ -13,17 +13,18 @@ A lightweight command-line tool for encoding and decoding Base64, written in C++
 
 ---
 
-## Download
-Pre-compiled Windows binaries are available on the [Releases page](../../releases).
+## Installation
 
----
+### Pre-built Binaries
+Pre-compiled binaries for both Windows and Linux are available on the [Releases page](../../releases).
 
-## Building
-
-Requires a C++17-compatible compiler (e.g. `g++` or `clang++`).
-
+### Building from Source
+Requires a C++17-compatible compiler (e.g. `g++` or `clang++`) and CMake.
 ```bash
-g++ -std=c++17 -O2 -o b64.exe main.cpp
+git clone https://github.com/Galaxyyus/Base64-Encoder.git
+cd Base64-Encoder
+cmake -B build
+cmake --build build
 ```
 
 ---
@@ -31,7 +32,6 @@ g++ -std=c++17 -O2 -o b64.exe main.cpp
 ## Usage
 
 Open the containing folder in a terminal shell and run:
-
 ```
 ./b64.exe <OPTIONS> <INPUT> [FLAGS...]
 ```
