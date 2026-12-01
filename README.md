@@ -19,7 +19,7 @@ A high performance and lightweight command-line tool for encoding and decoding B
 Pre-compiled binaries for both Windows and Linux are available on the [Releases page](../../releases).
 
 ### Building from Source
-Requires a C++17-compatible compiler (e.g. `g++` or `clang++`) and CMake.
+Requires a C++20-compatible compiler (e.g. `g++` or `clang++`) and CMake.
 ```bash
 # Clone the repo
 git clone https://github.com/Galaxyyus/Base64-Encoder.git

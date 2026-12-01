@@ -5,11 +5,10 @@
 #include <cstring>
 #include <cstdint>
 #include <vector>
+#include <cstdio>
+#include <cctype>
 
 #include "base64.hpp"
-
-constexpr std::size_t BINARY_BUFFER_SIZE = 3 * 1024 * 1024; // 3MB buffer size for original binary data
-constexpr std::size_t BASE64_BUFFER_SIZE = 4 * 1024 * 1024; // 4MB buffer size for base64 data
 
 const char BASE64_ENCODE[] = {
 	'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H',
@@ -49,13 +48,16 @@ static constexpr std::array<int8_t, 256> make_base64_decode() {
 
 static constexpr std::array<int8_t, 256> BASE64_DECODE = make_base64_decode();
 
-inline int base64_length(std::size_t length) {
-	return length / 3 * 4;
+// Calculates the length of the binary data of the associated base64 string
+// Does not check if the input length is a valid Base64 string length
+std::size_t binary_length(std::size_t length) {
+	return length * 3 / 4;
 }
 
 // Encodes the bytes in in_buffer to base64 and writes them to the out_buffer
 // Does not perform any safety checks and assumes that the buffers are perfectly sized for the operation
-// in_buffer must hold a multiple of 3 bytes for correct operation
+// in_buffer must hold a multiple of 3 bytes + 1 for correct operation
+// 1 extra byte is required to avoid reading out of bounds with memcpy when reading the last 3 bytes
 inline std::size_t base64_encode_fast(std::uint8_t* in_buffer, std::size_t in_buffer_size, char* out_buffer) {
 	std::size_t in_index = 0;
 	std::size_t out_index = 0;
@@ -75,37 +77,61 @@ inline std::size_t base64_encode_fast(std::uint8_t* in_buffer, std::size_t in_bu
 }
 
 // This follows the modern RFC 4648 format which does not include line breaks in the output
-bool base64_encode(std::istream& in, std::ostream& out) {
-	std::uint8_t* in_buffer = new std::uint8_t[BINARY_BUFFER_SIZE];
-	char* out_buffer = new char[BASE64_BUFFER_SIZE];
+bool base64_encode(FILE* in, FILE* out, std::size_t in_buffer_size, std::size_t out_buffer_size) {
+	std::uint8_t* in_buffer = new (std::nothrow) std::uint8_t[in_buffer_size + 1]; // +1 to avoid reading out of bounds
+	char* out_buffer = new (std::nothrow) char[out_buffer_size];
+	if (!in_buffer || !out_buffer) {
+		if (in_buffer) delete[] in_buffer;
+		if (out_buffer) delete[] out_buffer;
+		std::cerr << "Error: Failed to allocate buffers!\n";
+		return false;
+	}
 
 	// Extra array to carry the leftover bits in case of incomplete reads
 	std::uint8_t leftover[2]{ 0, 0 };
 	std::size_t leftover_count = 0;
 
-	while (in.good()) {
+	while (true) {
+		// Copy the leftover bytes from the previous read into the beginning of the buffer
+		if (leftover_count > 0) {
+			std::memcpy(in_buffer, leftover, leftover_count);
+		}
+
 		// Read the next chunk of bytes
-		in.read(reinterpret_cast<char*>(in_buffer), BINARY_BUFFER_SIZE);
+		std::size_t bytes_read = std::fread(in_buffer + leftover_count, sizeof(std::uint8_t), in_buffer_size - leftover_count, in);
+
+		// EOF check
+		if (bytes_read == 0 && feof(in)) {
+			break;
+		}
+		bytes_read += leftover_count;
 
 		// Error checks
-		if (!in.good() && !in.eof()) {
+		if (ferror(in)) {
+			delete[] in_buffer;
+			delete[] out_buffer;
 			std::cerr << "Error: Failed to read input!\n";
 			return false;
 		}
 
-		if (!in.eof()) {
-			std::size_t bytes_encoded = base64_encode_fast(in_buffer, BINARY_BUFFER_SIZE, out_buffer);
-			out.write(out_buffer, bytes_encoded);
+		if (bytes_read == in_buffer_size) {
+			std::size_t bytes_encoded = base64_encode_fast(in_buffer, in_buffer_size, out_buffer);
+			std::fwrite(out_buffer, sizeof(char), bytes_encoded, out);
 		}
 		else {
-			std::size_t bytes_read = in.gcount();
 			std::size_t extra_bytes = bytes_read % 3;
 			std::size_t bytes_encoded = base64_encode_fast(in_buffer, bytes_read - extra_bytes, out_buffer);
-			out.write(out_buffer, bytes_encoded);
+			std::fwrite(out_buffer, sizeof(char), bytes_encoded, out);
 
 			leftover_count = extra_bytes;
-			leftover[0] = in_buffer[bytes_read - extra_bytes];
-			if (extra_bytes == 2) leftover[1] = in_buffer[bytes_read - extra_bytes + 1];
+			std::memcpy(leftover, in_buffer + bytes_read - extra_bytes, leftover_count);
+		}
+
+		if (ferror(out)) {
+			delete[] in_buffer;
+			delete[] out_buffer;
+			std::cerr << "Error: Failed to write output!\n";
+			return false;
 		}
 	}
 
@@ -114,17 +140,17 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 		// Process those bytes
 		std::uint32_t bytes = (leftover[0] << 16) | (leftover[1] << 8);
 		if (leftover_count == 1) {
-			out.put(BASE64_ENCODE[(bytes >> (18)) & 0b00111111]);
-			out.put(BASE64_ENCODE[(bytes >> (12)) & 0b00111111]);
+			std::fputc(BASE64_ENCODE[(bytes >> 18) & 0b00111111], out);
+			std::fputc(BASE64_ENCODE[(bytes >> 12) & 0b00111111], out);
 		}
 		else if (leftover_count == 2) {
-			out.put(BASE64_ENCODE[(bytes >> 18) & 0b00111111]);
-			out.put(BASE64_ENCODE[(bytes >> 12) & 0b00111111]);
-			out.put(BASE64_ENCODE[(bytes >> 6) & 0b00111111]);
+			std::fputc(BASE64_ENCODE[(bytes >> 18) & 0b00111111], out);
+			std::fputc(BASE64_ENCODE[(bytes >> 12) & 0b00111111], out);
+			std::fputc(BASE64_ENCODE[(bytes >> 6) & 0b00111111], out);
 		}
 		// Pad the remaining bytes with '='
 		for (std::size_t i = 3; i > leftover_count; i--) {
-			out.put('=');
+			std::fputc('=', out);
 		}
 	}
 
@@ -132,7 +158,7 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 	delete[] in_buffer;
 	delete[] out_buffer;
 
-	if (out.bad()) {
+	if (ferror(out)) {
 		std::cerr << "Error: Failed to write output!\n";
 		return false;
 	}
@@ -142,51 +168,87 @@ bool base64_encode(std::istream& in, std::ostream& out) {
 }
 
 // This follows the modern RFC 4648 format which does not expect line breaks in the input
-bool base64_decode(std::istream& in, std::ostream& out) {
-	unsigned char* in_buffer = new unsigned char[BASE64_BUFFER_SIZE];
-	std::uint8_t* out_buffer = new std::uint8_t[BINARY_BUFFER_SIZE];
+bool base64_decode(FILE* in, FILE* out, std::size_t in_buffer_size, std::size_t out_buffer_size) {
+	unsigned char* in_buffer = new (std::nothrow) unsigned char[in_buffer_size];
+	std::uint8_t* out_buffer = new (std::nothrow) std::uint8_t[out_buffer_size];
+	if (!in_buffer || !out_buffer) {
+		if (in_buffer) delete[] in_buffer;
+		if (out_buffer) delete[] out_buffer;
+		std::cerr << "Error: Failed to allocate buffers!\n";
+		return false;
+	}
 
 	bool padding_seen = false;
 
-	while (in.good()) {
+	// Extra bytes still unread across chunks
+	unsigned char leftover[3]{ 0, 0, 0 };
+	std::size_t leftover_count = 0;
+
+	while (true) {
+		std::size_t i = 0;
+		for (std::size_t j = 0; j < leftover_count; j++) {
+			if (std::isspace(leftover[j])) continue;
+			in_buffer[i++] = leftover[j];
+		}
+		leftover_count = 0;
+
 		// Read the next chunk of bytes
-		in.read(reinterpret_cast<char*>(in_buffer), BASE64_BUFFER_SIZE);
+		std::size_t bytes_read = std::fread(in_buffer + i, sizeof(unsigned char), in_buffer_size - i, in);
+
+		// EOF check
+		if (bytes_read == 0 && feof(in)) {
+			break;
+		}
+		bytes_read += i;
 
 		// Error checks
-		if (!in.good() && !in.eof()) {
+		if (ferror(in)) {
+			delete[] in_buffer;
+			delete[] out_buffer;
 			std::cerr << "Error: Failed to read input!\n";
 			return false;
 		}
-
-		std::size_t bytes_read;
-		if (in.eof()) bytes_read = in.gcount();
-		else bytes_read = BASE64_BUFFER_SIZE;
 
 		// Process the current buffer
 		std::size_t in_index = 0;
 		std::size_t out_index = 0;
 		while (in_index < bytes_read) {
-			unsigned char a = in_buffer[in_index++];
-			unsigned char b = in_buffer[in_index++];
-			unsigned char c = in_buffer[in_index++];
-			unsigned char d = in_buffer[in_index++];
+			unsigned char characters[4];
+			std::size_t found = 0;
+			while (in_index < bytes_read && found < 4) {
+				if (!std::isspace(in_buffer[in_index])) {
+					characters[found++] = in_buffer[in_index];
+				}
+				in_index++;
+			}
+			if (found < 4) {
+				std::memcpy(leftover, characters, found);
+				leftover_count = found;
+				break;
+			}
 
 			// Check for padding '='
-			if (a == '=' or b == '=') {
+			if (characters[0] == '=' || characters[1] == '=') {
+				delete[] in_buffer;
+				delete[] out_buffer;
 				std::cerr << "Error: '=' found at unexpected postion!\n";
 				return false;
 			}
 			int padding = 0;
-			if (c == '=') {
+			if (characters[2] == '=') {
 				padding++;
-				if (d != '=') {
+				if (characters[3] != '=') {
+					delete[] in_buffer;
+					delete[] out_buffer;
 					std::cerr << "Error: '=' found at unexpected postion!\n";
 					return false;
 				}
 			}
-			if (d == '=') padding++;
+			if (characters[3] == '=') padding++;
 			// Check if the '=' are correct
 			if (padding_seen) {
+				delete[] in_buffer;
+				delete[] out_buffer;
 				std::cerr << "Error: data found after padding!\n";
 				return false;
 			}
@@ -194,12 +256,14 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 				padding_seen = true;
 			}
 
-			auto v0 = BASE64_DECODE[a];
-			auto v1 = BASE64_DECODE[b];
-			auto v2 = BASE64_DECODE[c];
-			auto v3 = BASE64_DECODE[d];
+			auto v0 = BASE64_DECODE[characters[0]];
+			auto v1 = BASE64_DECODE[characters[1]];
+			auto v2 = BASE64_DECODE[characters[2]];
+			auto v3 = BASE64_DECODE[characters[3]];
 
 			if (v0 == -1 || v1 == -1 || v2 == -1 || v3 == -1) {
+				delete[] in_buffer;
+				delete[] out_buffer;
 				std::cerr << "Error: invalid Base64 character!\n";
 				return false;
 			}
@@ -222,18 +286,25 @@ bool base64_decode(std::istream& in, std::ostream& out) {
 		}
 
 		// Empty the buffer into the stream
-		out.write(reinterpret_cast<const char*>(out_buffer), out_index);
+		std::fwrite(out_buffer, sizeof(char), out_index, out);
+		if (ferror(out)) {
+			delete[] in_buffer;
+			delete[] out_buffer;
+			std::cerr << "Error: Failed to write output!\n";
+			return false;
+		}
+	}
+
+	if (leftover_count > 0) {
+		delete[] in_buffer;
+		delete[] out_buffer;
+		std::cerr << "Error: Invalid Base64 input!!!\n";
+		return false;
 	}
 
 	// Releasing the buffers
 	delete[] in_buffer;
 	delete[] out_buffer;
-
-	// Closing error checks
-	if (out.bad()) {
-		std::cerr << "Error: Failed to write output!\n";
-		return false;
-	}
 
 	return true;
 }

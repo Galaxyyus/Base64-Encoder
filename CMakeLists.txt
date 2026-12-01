@@ -16,7 +16,13 @@ add_library(base64 STATIC
 target_include_directories(base64 PUBLIC include)
 target_compile_options(base64 PRIVATE -Wall -Wextra)
 
-target_link_libraries(b64 PRIVATE base64)
+add_library(portable_helpers STATIC
+    src/portable_helpers.cpp
+)
+target_include_directories(portable_helpers PUBLIC include)
+target_compile_options(portable_helpers PRIVATE -Wall -Wextra)
+
+target_link_libraries(b64 PRIVATE base64 portable_helpers)
 
 include(CheckIPOSupported)
 check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)
@@ -24,6 +30,7 @@ check_ipo_supported(RESULT ipo_supported OUTPUT ipo_error)
 if(ipo_supported)
     set_target_properties(b64 PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
     set_target_properties(base64 PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    set_target_properties(portable_helpers PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 endif()
 
 option(ENABLE_NATIVE_OPT "Enable -march=native CPU optimizations" OFF)
