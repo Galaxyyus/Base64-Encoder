@@ -62,7 +62,7 @@ inline std::size_t base64_encode_fast(std::uint8_t* in_buffer, std::size_t in_bu
 	while (in_index < in_buffer_size) {
 		std::uint32_t bytes;
 		std::memcpy(&bytes, in_buffer + in_index, sizeof(std::uint32_t));
-		__builtin_bswap32(bytes);
+		bytes = __builtin_bswap32(bytes);
 		in_index += 3;
 
 		out_buffer[out_index++] = BASE64_ENCODE[(bytes >> 18) & 0b00111111];
