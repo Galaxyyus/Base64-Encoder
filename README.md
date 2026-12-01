@@ -21,10 +21,25 @@ Pre-compiled binaries for both Windows and Linux are available on the [Releases 
 ### Building from Source
 Requires a C++17-compatible compiler (e.g. `g++` or `clang++`) and CMake.
 ```bash
+# Clone the repo
 git clone https://github.com/Galaxyyus/Base64-Encoder.git
 cd Base64-Encoder
-cmake -B build
-cmake --build build
+
+# Build the app
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+
+
+# Install
+sudo cmake --install build              # Option A: Install system-wide (requires root)
+cmake --install build --prefix ~/.local # Option B: Install locally for current user (no root required)
+
+# Run the installed tool
+b64 --help
+
+# Alternatively, run directly from the build directory without installing:
+./build/b64              # Linux / macOS
+.\build\Release\b64.exe  # Windows
 ```
 
 ---
