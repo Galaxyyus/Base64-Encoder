@@ -198,19 +198,9 @@ std::tuple<bool, FILE*, FILE*, std::size_t, int> parse_arguments(int argc, char*
 
 int main(int argc, char* argv[]) {
 	// Help for invalid inputs
-	if (argc == 1) {
-		std::cout << "No input provided!!!\n\n";
-		print_help();
-		return 1;
-	}
 	if (argc == 2 && (std::string_view(argv[1]) == "-h" || std::string_view(argv[1]) == "--help")) {
 		print_help();
 		return 0;
-	}
-	if (argc < 3) {
-		std::cout << "Invalid Input!!!\n\n";
-		print_help();
-		return 1;
 	}
 
 	auto [is_encode, input, output, buffer_size, error_code] = parse_arguments(argc, argv);
