@@ -26,7 +26,7 @@ git clone https://github.com/Galaxyyus/Base64-Encoder.git
 cd Base64-Encoder
 
 # Build the app
-cmake -B build --fresh -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_OPT=ON
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_NATIVE_OPT=ON
 cmake --build build --config Release
 
 # Install

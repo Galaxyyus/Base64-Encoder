@@ -14,7 +14,7 @@
 #include "base64.hpp"
 #include "portable_helpers.hpp"
 
-const std::size_t BASE64_BUFFER_SIZE = 4 * 32 * 1024; // 4MB buffer size for base64 data
+const std::size_t BASE64_BUFFER_SIZE = 128 * 1024; // 128KiB buffer size for base64 data
 
 void print_help() {
 	std::cout << "Usage: b64.exe <OPTIONS> <INPUT> [FLAGS...]\n\n";
