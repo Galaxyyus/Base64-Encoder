@@ -87,12 +87,16 @@ std::tuple<bool, FILE*, FILE*, std::size_t, int> parse_arguments(int argc, char*
 				return { false, nullptr, nullptr, 0, 1 };
 			}
 			input_file = argv[++i];
-			if (!std::filesystem::exists(input_file)) {
-				std::cerr << "Error: Input file does not exist: " << input_file << '\n';
+			std::error_code ec;
+			if (!std::filesystem::exists(input_file, ec)) {
+				if (ec) std::cerr << "Error: failed to inspect the input file: " << ec.message() << '\n';
+				else std::cerr << "Error: Input file does not exist: " << input_file << '\n';
 				return { false, nullptr, nullptr, 0, 1 };
 			}
-			if (!(std::filesystem::is_regular_file(input_file) || std::filesystem::is_fifo(input_file) || std::filesystem::is_character_file(input_file))) {
-				std::cerr << "Error: Input file type is not a readable stream: " << input_file << '\n';
+			ec.clear();
+			if (!(std::filesystem::is_regular_file(input_file, ec) || std::filesystem::is_fifo(input_file, ec) || std::filesystem::is_character_file(input_file, ec))) {
+				if (ec) std::cerr << "Error: failed to inspect the input file: " << ec.message() << '\n';
+				else std::cerr << "Error: Input file type is not a readable stream: " << input_file << '\n';
 				return { false, nullptr, nullptr, 0, 1 };
 			}
 			input_provided = true;
@@ -108,12 +112,15 @@ std::tuple<bool, FILE*, FILE*, std::size_t, int> parse_arguments(int argc, char*
 				return { false, nullptr, nullptr, 0, 1 };
 			}
 			output_file = argv[++i];
-			if (std::filesystem::exists(output_file) && (!(std::filesystem::is_regular_file(output_file) || std::filesystem::is_fifo(output_file) || std::filesystem::is_character_file(output_file)))) {
-				std::cerr << "Error: Output file exists and is not a writable stream: " << output_file << '\n';
+			std::error_code ec;
+			if (std::filesystem::exists(output_file, ec) && (!(std::filesystem::is_regular_file(output_file, ec) || std::filesystem::is_fifo(output_file, ec) || std::filesystem::is_character_file(output_file, ec)))) {
+				if (ec) std::cerr << "Error: failed to inspect the output file: " << ec.message() << '\n';
+				else std::cerr << "Error: Output file exists and is not a writable stream: " << output_file << '\n';
 				return { false, nullptr, nullptr, 0, 1 };
 			}
-			if (!std::filesystem::exists(output_file) && !(output_file.parent_path().empty() || std::filesystem::is_directory(output_file.parent_path()))) {
-				std::cerr << "Error: Output file's parent directory does not exist: " << output_file.parent_path() << '\n';
+			if (!std::filesystem::exists(output_file, ec) && !(output_file.parent_path().empty() || std::filesystem::is_directory(output_file.parent_path(), ec))) {
+				if (ec) std::cerr << "Error: failed to inspect the input file: " << ec.message() << '\n';
+				else std::cerr << "Error: Output file's parent directory does not exist: " << output_file.parent_path() << '\n';
 				return { false, nullptr, nullptr, 0, 1 };
 			}
 		}
